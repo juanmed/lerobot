@@ -37,6 +37,15 @@ from .config_bi_omx_follower import BiOmxFollowerConfig
 
 logger = logging.getLogger(__name__)
 
+_LEFT_ARM_ENCODER_SENSORS = [
+    ("shoulder_pan.pos",  "OLL0"),
+    ("shoulder_lift.pos", "OLL1"),
+    ("elbow_flex.pos",    "OLL2"),
+    ("wrist_flex.pos",    "OLL3"),
+    ("wrist_roll.pos",    "OLL4"),
+    ("gripper.pos",       "OLL5"),
+]
+
 
 class BiOmxFollower(Robot):
     """
@@ -119,7 +128,7 @@ class BiOmxFollower(Robot):
             creds_file = os.getenv("SETAUR_CREDS_FILE") or None
             _setaur.init(robot_key, creds_file=creds_file)
             self._setaur_enabled = True
-            logger.info("Setaur telemetry enabled (left shoulder_pan → %s)", os.getenv("SETAUR_ENCODER_SENSOR_ID", "OLL0"))
+            logger.info("Setaur encoder telemetry enabled (left arm: OLL0–OLL5)")
 
             camera_sensor_id = os.getenv("SETAUR_CAMERA_SENSOR_ID")
             if camera_sensor_id:
@@ -177,12 +186,13 @@ class BiOmxFollower(Robot):
         obs_dict.update({f"right_{key}": value for key, value in right_obs.items()})
 
         if self._setaur_enabled:
-            _setaur.sensor(
-                source_id=os.getenv("SETAUR_ENCODER_SENSOR_ID", "OLL0"),
-                source_type=_SourceType.SENSOR,
-                timestamp_ns=timestamp_ns,
-                data={"angle": float(left_obs["shoulder_pan.pos"])},
-            )
+            for motor_key, sensor_id in _LEFT_ARM_ENCODER_SENSORS:
+                _setaur.sensor(
+                    source_id=sensor_id,
+                    source_type=_SourceType.SENSOR,
+                    timestamp_ns=timestamp_ns,
+                    data={"angle": float(left_obs[motor_key])},
+                )
 
             if self._setaur_cap is not None:
                 now_ns = time.time_ns()
